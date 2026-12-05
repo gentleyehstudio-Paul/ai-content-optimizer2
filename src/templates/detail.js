@@ -25,6 +25,10 @@ function renderDetailPage(type, item, relatedItems) {
   const slug = TABLE_TO_SLUG[type];
   const desc = item[cat.descKey] || item.description || item.bio || '';
   const imgSrc = item.image_url || cat.defaultImg;
+  const allImages = Array.isArray(item.images) && item.images.length > 0
+    ? item.images
+    : (item.image_url ? [item.image_url] : [cat.defaultImg]);
+  const hasCarousel = allImages.length > 1;
   const seoDesc = desc.slice(0, 120) || `${item.name}——有鬆島${cat.zh}資源`;
 
   const metaHTML = cat.metaFields.map(field => {
@@ -155,8 +159,15 @@ function renderDetailPage(type, item, relatedItems) {
       ])}
     </div>
 
-    <div class="ys-detail-hero">
-      <img id="hero-img" src="${esc(imgSrc)}" alt="${esc(item.name)}" width="1200" height="600">
+    <div class="ys-detail-hero${hasCarousel ? ' ys-carousel' : ''}" id="hero-carousel">
+      <div class="ys-carousel-track" id="carousel-track">
+        ${allImages.map((src, i) => `<img class="ys-carousel-slide${i === 0 ? ' active' : ''}" src="${esc(src)}" alt="${esc(item.name)}" width="1200" height="600" ${i > 0 ? 'loading="lazy"' : ''}>`).join('\n        ')}
+      </div>
+      ${hasCarousel ? `<button class="ys-carousel-btn ys-carousel-prev" id="carousel-prev" aria-label="上一張"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button class="ys-carousel-btn ys-carousel-next" id="carousel-next" aria-label="下一張"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>
+      <div class="ys-carousel-dots" id="carousel-dots">
+        ${allImages.map((_, i) => `<button class="ys-carousel-dot${i === 0 ? ' active' : ''}" data-index="${i}" aria-label="第${i + 1}張"></button>`).join('')}
+      </div>` : ''}
       <div class="ys-detail-hero-overlay"></div>
       <div class="ys-detail-hero-content">
         <span class="ys-section-label" style="color:rgba(244,241,234,.55)" id="detail-label">${esc(cat.label)}</span>
@@ -178,7 +189,7 @@ function renderDetailPage(type, item, relatedItems) {
 
   ${footerHTML()}
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
-  <script>window.__YS_TYPE="${type}";window.__YS_SLUG="${slug}";</script>
+  <script>window.__YS_TYPE="${type}";window.__YS_SLUG="${slug}";window.__YS_IMAGES=${JSON.stringify(allImages)};</script>
   <script src="/js/detail.js"></script>`;
 
   return renderPage({
