@@ -138,9 +138,35 @@ async function load() {
     document.getElementById('detail-name').textContent = item.name;
     document.getElementById('detail-desc').textContent = item[cat.descKey] || item.description || item.bio || '';
 
-    const img = document.getElementById('hero-img');
-    img.src = item.image_url || cat.defaultImg;
-    img.alt = item.name;
+    const images = Array.isArray(item.images) && item.images.length > 0
+      ? item.images
+      : (item.image_url ? [item.image_url] : [cat.defaultImg]);
+    const hero = document.getElementById('hero-carousel');
+    const track = document.getElementById('carousel-track');
+    if (track && images.length > 0) {
+      track.innerHTML = images.map((src, i) =>
+        `<img class="ys-carousel-slide${i === 0 ? ' active' : ''}" src="${src}" alt="${item.name}" width="1200" height="600" ${i > 0 ? 'loading="lazy"' : ''}>`
+      ).join('');
+      if (images.length > 1) {
+        hero.classList.add('ys-carousel');
+        let dotsEl = document.getElementById('carousel-dots');
+        if (!dotsEl) {
+          dotsEl = document.createElement('div');
+          dotsEl.className = 'ys-carousel-dots';
+          dotsEl.id = 'carousel-dots';
+          hero.appendChild(dotsEl);
+        }
+        dotsEl.innerHTML = images.map((_, i) =>
+          `<button class="ys-carousel-dot${i === 0 ? ' active' : ''}" data-index="${i}" aria-label="第${i+1}張"></button>`
+        ).join('');
+        if (!document.getElementById('carousel-prev')) {
+          hero.insertAdjacentHTML('beforeend',
+            `<button class="ys-carousel-btn ys-carousel-prev" id="carousel-prev" aria-label="上一張"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+             <button class="ys-carousel-btn ys-carousel-next" id="carousel-next" aria-label="下一張"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>`);
+        }
+        initCarousel(images.length);
+      }
+    }
 
     const metaContainer = document.getElementById('detail-meta');
     if (metaContainer) {
@@ -178,6 +204,54 @@ async function load() {
     if (loadingEl) loadingEl.textContent = '找不到此資源';
     console.error(err);
   }
+}
+
+function initCarousel(count) {
+  let current = 0;
+  let timer = null;
+  const hero = document.getElementById('hero-carousel');
+
+  function goTo(idx) {
+    current = ((idx % count) + count) % count;
+    const slides = hero.querySelectorAll('.ys-carousel-slide');
+    const dots = hero.querySelectorAll('.ys-carousel-dot');
+    slides.forEach((s, i) => s.classList.toggle('active', i === current));
+    dots.forEach((d, i) => d.classList.toggle('active', i === current));
+  }
+
+  function startAuto() {
+    stopAuto();
+    timer = setInterval(() => goTo(current + 1), 4500);
+  }
+
+  function stopAuto() {
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
+  const prev = document.getElementById('carousel-prev');
+  const next = document.getElementById('carousel-next');
+  if (prev) prev.addEventListener('click', () => { goTo(current - 1); startAuto(); });
+  if (next) next.addEventListener('click', () => { goTo(current + 1); startAuto(); });
+
+  const dots = document.getElementById('carousel-dots');
+  if (dots) dots.addEventListener('click', (e) => {
+    const btn = e.target.closest('.ys-carousel-dot');
+    if (btn) { goTo(parseInt(btn.dataset.index, 10)); startAuto(); }
+  });
+
+  let startX = 0;
+  hero.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; stopAuto(); }, { passive: true });
+  hero.addEventListener('touchend', (e) => {
+    const dx = e.changedTouches[0].clientX - startX;
+    if (Math.abs(dx) > 40) goTo(current + (dx < 0 ? 1 : -1));
+    startAuto();
+  });
+
+  startAuto();
+}
+
+if (window.__YS_IMAGES && window.__YS_IMAGES.length > 1) {
+  initCarousel(window.__YS_IMAGES.length);
 }
 
 load();
